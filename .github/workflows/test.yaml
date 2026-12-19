@@ -11,32 +11,60 @@ concurrency:
   group: chart-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  chart:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: azure/setup-helm@v5
         with:
           version: v3.22.1
+      - uses: azure/setup-kubectl@v5
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - uses: actions/setup-go@v7
         with:
           go-version-file: tests/go.mod
           cache-dependency-path: tests/go.sum
-      - run: make check
 
-  chart:
-    needs: test
-    uses: codemowers/workflows/.github/workflows/helm-chart.yaml@v2.3.0
-    permissions:
-      contents: read
-      packages: write
-    with:
-      # Kubeflow ships upstream images only; nothing is built here.
-      images: ''
-      registry-key: ''
-      template-args: |
-        -f tests/testdata/in-cluster.yaml --include-crds
-        -f tests/testdata/external.yaml
-        -f tests/testdata/in-cluster.yaml --api-versions monitoring.coreos.com/v1/PodMonitor --api-versions monitoring.coreos.com/v1/PrometheusRule
-# No GitHub release job: the shared release action requires image digests and
-# this chart builds no images. The OCI chart is the release artifact.
+      # chart/crds and chart/templates/upstream come from the pinned
+      # upstream/pipelines submodule and are not committed.
+      - name: Generate upstream manifests
+        run: |
+          python3 -m pip install pyyaml==6.0.2
+          python3 scripts/import-upstream.py
+
+      - name: Test
+        working-directory: tests
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+          go vet ./...
+          go test -count=1 ./...
+
+      - name: Lint and render
+        run: |
+          helm lint chart --strict
+          helm template release chart -n kubeflow >/dev/null
+          helm template release chart -n kubeflow -f tests/testdata/in-cluster.yaml --include-crds >/dev/null
+          helm template release chart -n kubeflow -f tests/testdata/external.yaml >/dev/null
+          helm template release chart -n kubeflow -f tests/testdata/in-cluster.yaml \
+            --api-versions monitoring.coreos.com/v1/PodMonitor \
+            --api-versions monitoring.coreos.com/v1/PrometheusRule >/dev/null
+
+      - name: Publish chart
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "bad tag: $VERSION" >&2; exit 1; }
+          helm package chart --destination dist --version "${VERSION#v}" --app-version "$VERSION"
+          printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GHCR_USER" --password-stdin
+          helm push dist/*.tgz "oci://ghcr.io/$OWNER/charts"

@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Import pinned KFP 2.18.0 native manifests, with the upstream PostgreSQL patches.
 
-Usage: python3 kubeflow/scripts/import-upstream.py /path/to/pipelines-2.18.0
+Usage: python3 scripts/import-upstream.py [upstream/pipelines]
+Writes chart/crds and chart/templates/upstream, which are not committed.
 Requires kubectl, git (Kustomize's pinned Argo fetch), and PyYAML.
 """
 import argparse
@@ -83,7 +84,7 @@ def write_resources(resources, chart):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source')
+    parser.add_argument('source', nargs='?', default=Path(__file__).resolve().parents[1] / 'upstream/pipelines')
     parser.add_argument('--native-manifest', type=Path, help='Previously rendered, unmodified native overlay')
     parser.add_argument('--cluster-manifest', type=Path, help='Previously rendered, unmodified cluster overlay')
     args = parser.parse_args()
@@ -109,7 +110,6 @@ def main():
     resources = []
     crds = chart / 'crds'
     crds.mkdir(exist_ok=True)
-    (chart / 'files').mkdir(exist_ok=True)
     for obj in objects:
         kind = obj['kind']
         name = obj['metadata']['name']
@@ -194,6 +194,19 @@ def main():
                         {'name': 'ML_PIPELINE_VISUALIZATIONSERVER_SERVICE_PORT', 'value': '8888'}]
                     container['args'].remove('--pipelinesStoreKubernetes=true')
                     container['args'].insert(0, '--pipelinesStoreKubernetes=true')
+                if name == 'ml-pipeline-ui':
+                    container['env'] += [
+                        {'name': 'ML_PIPELINE_SERVICE_HOST', 'value': 'ml-pipeline.kubeflow.svc'},
+                        {'name': 'ML_PIPELINE_SERVICE_PORT', 'value': '8888'},
+                        {'name': 'METADATA_ENVOY_SERVICE_SERVICE_HOST', 'value': 'metadata-envoy-service.kubeflow.svc'},
+                        {'name': 'METADATA_ENVOY_SERVICE_SERVICE_PORT', 'value': '9090'}]
+                    container['env'] += [cosi_env('MINIO_HOST'), cosi_env('MINIO_PORT'),
+                                         {'name': 'MINIO_NAMESPACE', 'value': ''}] + [
+                                         cosi_env(name) for name in
+                                         ['AWS_S3_ENDPOINT', 'AWS_S3_PORT', 'AWS_SSL', 'AWS_REGION']]
+                    for variable, key in [('AWS_ACCESS_KEY_ID', 'accesskey'), ('AWS_SECRET_ACCESS_KEY', 'secretkey')]:
+                        container['env'].append({'name': variable, 'valueFrom': {'secretKeyRef':
+                            {'name': 'mlpipeline-minio-artifact', 'key': key}}})
             if name in ['ml-pipeline', 'cache-server', 'metadata-grpc-deployment']:
                 pod.setdefault('volumes', []).append({'name': 'postgresql-ca',
                     'secret': {'secretName': 'database-internal-tls', 'items': [{'key': 'ca.crt', 'path': 'ca.crt'}]}})
@@ -228,13 +241,14 @@ def main():
             for container in pod.get('containers', []) + pod.get('initContainers', []):
                 if 'env' in container:
                     container['env'] = list({entry['name']: entry for entry in container['env']}.values())
-                if name == 'ml-pipeline':
+                if name in ['ml-pipeline', 'ml-pipeline-ui']:
                     for index, entry in enumerate(container.get('env', [])):
                         if entry['name'] in COSI_STORAGE_ENV:
                             container['env'][index] = cosi_env(entry['name'])
-        # Chart-owned: templates/ml-pipeline-ui-deployment.yaml carries the sidecar.
-        if (obj['kind'], obj['metadata']['name']) == ('Deployment', 'ml-pipeline-ui'):
-            continue
+        # The Ingress reaches the UI only through this login proxy.
+        if (kind, name) == ('Deployment', 'ml-pipeline-ui'):
+            obj['spec']['template']['spec']['containers'].append(
+                yaml.safe_load((Path(__file__).parent / 'oauth2-proxy-sidecar.yaml').read_text()))
         resources.append(obj)
     write_resources(resources, chart)
     print(f'Imported {len(resources)} resources and {len(list(crds.glob("*.yaml")))} CRDs')

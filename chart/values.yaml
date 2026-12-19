@@ -7,8 +7,6 @@ ingress:
 oidc:
   # Passmower groups admitted to the UI; empty admits every Passmower user.
   allowedGroups: []
-  # oauth2-proxy sidecar authenticating UI users against Passmower.
-  proxyImage: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
 objectStorage:
   # Runs files/cosi-credentials.sh; needs sh, jq and kubectl.
   adapterImage: mirror.gcr.io/codemowers/util@sha256:1c3eb46658bba7a6ecd77a98be852653761778744303fa1bf932784c571b553e

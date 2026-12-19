@@ -2,7 +2,6 @@
 Copyright 2026 Codemowers OÜ
 SPDX-License-Identifier: Apache-2.0
 */}}
-{{- $url := printf "https://%s" .Values.ingress.host }}
 ---
 apiVersion: codemowers.cloud/v1
 kind: OIDCClient
@@ -13,9 +12,9 @@ metadata:
     kubernetes.io/description: Kubeflow Pipelines training workflows and results.
 spec:
   displayName: Kubeflow Pipelines
-  uri: {{ $url }}/
+  uri: https://{{ .Values.ingress.host }}/
   redirectUris:
-    - {{ $url }}/oauth2/callback
+    - https://{{ .Values.ingress.host }}/oauth2/callback
   allowedGroups:
     {{- toYaml .Values.oidc.allowedGroups | nindent 4 }}
   grantTypes:

@@ -1,0 +1,4 @@
+[submodule "upstream/pipelines"]
+	path = upstream/pipelines
+	url = https://github.com/kubeflow/pipelines
+	shallow = true

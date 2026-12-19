@@ -26,7 +26,6 @@ Upstream manifests pin namespace `kubeflow`. Install separately:
 |---|---|
 | `ingress.host` | UI hostname, default `kubeflow`. |
 | `oidc.allowedGroups` | Passmower groups admitted to the UI; empty admits every Passmower user. |
-| `oidc.proxyImage` | oauth2-proxy image of the UI sidecar. |
 | `objectStorage.bucketClassName`, `objectStorage.bucketAccessClassName` | COSI classes, default `standard`. |
 | `objectStorage.egressPeers`, `objectStorage.port` | NetworkPolicy peers and port of an in-cluster object store. |
 | `objectStorage.adapterImage` | Image of the COSI credential adapter. |
@@ -73,11 +72,11 @@ This registers the pipeline; start a run from the UI.
 ## Development
 
 ```sh
-python3 scripts/import-upstream.py /path/to/pipelines-2.18.0   # regenerate chart/templates/upstream
-make check
-make render   # .build/rendered.yaml
+git submodule update --init
+python3 scripts/import-upstream.py   # writes chart/crds and chart/templates/upstream
 ```
 
-Do not hand-edit `chart/templates/upstream`; change the importer. The UI
-Deployment is the exception: it is a chart template, updated by hand. Tags
-`vMAJOR.MINOR.PATCH` publish the chart.
+The generated manifests are not committed; `.github/workflows/test.yaml`
+generates them, then tests, lints and renders the chart. Change upstream
+behaviour in `scripts/import-upstream.py`, and the upstream version by moving
+the `upstream/pipelines` submodule. Tags `vMAJOR.MINOR.PATCH` publish the chart.
