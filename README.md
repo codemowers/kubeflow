@@ -76,7 +76,7 @@ git submodule update --init
 python3 scripts/import-upstream.py   # writes chart/crds and chart/templates/upstream
 ```
 
-The generated manifests are not committed; `.github/workflows/test.yaml`
+The generated manifests are not committed; `.github/workflows/chart.yaml`
 generates them, then tests, lints and renders the chart. Change upstream
 behaviour in `scripts/import-upstream.py`, and the upstream version by moving
 the `upstream/pipelines` submodule. Tags `vMAJOR.MINOR.PATCH` publish the chart.

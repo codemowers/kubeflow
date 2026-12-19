@@ -12,4 +12,4 @@
 - Never render Namespace resources. Install into namespace `kubeflow`; upstream
   manifests pin it.
 - Argo Workflows, CloudNativePG, cert-manager and the COSI driver are installed separately.
-- CI steps live in `.github/workflows/test.yaml`; run the same commands locally.
+- CI steps live in `.github/workflows/chart.yaml`; run the same commands locally.
