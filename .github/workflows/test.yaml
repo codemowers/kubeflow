@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: tests/go.mod
+          cache-dependency-path: tests/go.sum
       - run: make check
 
   chart:
