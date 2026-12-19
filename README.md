@@ -24,7 +24,7 @@ Upstream manifests pin namespace `kubeflow`. Install separately:
 
 | Value | Meaning |
 |---|---|
-| `ingress.host` | UI hostname, default `kubeflow`. |
+| `ingress.host` | UI hostname, default `dashboard`; a platform that expands short names makes it `dashboard.kubeflow.<region>.<domain>`. |
 | `oidc.allowedGroups` | Passmower groups admitted to the UI; empty admits every Passmower user. |
 | `objectStorage.bucketClassName`, `objectStorage.bucketAccessClassName` | COSI classes, default `standard`. |
 | `objectStorage.egressPeers`, `objectStorage.port` | NetworkPolicy peers and port of an in-cluster object store. |

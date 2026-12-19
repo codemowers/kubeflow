@@ -3,7 +3,7 @@
 
 ingress:
   # UI hostname. A short name needs an admission policy that expands it.
-  host: kubeflow
+  host: dashboard
 oidc:
   # Passmower groups admitted to the UI; empty admits every Passmower user.
   allowedGroups: []
