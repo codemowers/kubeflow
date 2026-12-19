@@ -2,7 +2,7 @@
 Copyright 2026 Codemowers OÜ
 SPDX-License-Identifier: Apache-2.0
 
-Chart-owned, unlike files/resources: upstream ml-pipeline-ui plus the
+Chart-owned, unlike templates/upstream: upstream ml-pipeline-ui plus the
 oauth2-proxy sidecar that the Ingress reaches.
 */}}
 ---

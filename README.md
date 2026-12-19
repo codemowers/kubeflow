@@ -73,11 +73,11 @@ This registers the pipeline; start a run from the UI.
 ## Development
 
 ```sh
-python3 scripts/import-upstream.py /path/to/pipelines-2.18.0   # regenerate chart/files/resources
+python3 scripts/import-upstream.py /path/to/pipelines-2.18.0   # regenerate chart/templates/upstream
 make check
 make render   # .build/rendered.yaml
 ```
 
-Do not hand-edit `chart/files/resources`; change the importer. The UI
+Do not hand-edit `chart/templates/upstream`; change the importer. The UI
 Deployment is the exception: it is a chart template, updated by hand. Tags
 `vMAJOR.MINOR.PATCH` publish the chart.

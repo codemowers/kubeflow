@@ -1,7 +1,7 @@
 # Project conventions
 
 - Helm chart for standalone Kubeflow Pipelines in Kubernetes-native mode. Upstream
-  manifests live in `chart/files/resources` and are regenerated with
+  manifests live in `chart/templates/upstream` and are regenerated with
   `scripts/import-upstream.py`; do not hand-edit them without updating the importer.
 - Opinionated dependencies: the database is CloudNativePG only, artifact storage
   is COSI v1alpha2 only (one `BucketClaim` and `BucketAccess`, credentials

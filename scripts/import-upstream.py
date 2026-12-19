@@ -65,17 +65,20 @@ def write_resources(resources, chart):
         filename = f"{name}-{kind}.yaml"
         if filename in generated:
             raise ValueError('duplicate resource filename: ' + filename)
-        generated[filename] = yaml.dump(resource, Dumper=ResourceDumper,
+        content = yaml.dump(resource, Dumper=ResourceDumper,
                                         sort_keys=False, default_flow_style=False, explicit_start=True,
                                         allow_unicode=True, indent=2)
-    directory = chart / 'files/resources'
+        # These are Helm templates: template syntax would be evaluated.
+        if '{{' in content:
+            raise ValueError(f'{filename} contains {{{{; escape it before importing')
+        generated[filename] = content
+    directory = chart / 'templates/upstream'
     directory.mkdir(parents=True, exist_ok=True)
     for stale in directory.glob('*.yaml'):
         if stale.name not in generated:
             stale.unlink()
     for filename, content in generated.items():
         (directory / filename).write_text(content)
-    (chart / 'files/resources.json').unlink(missing_ok=True)
 
 
 def main():
