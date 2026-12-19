@@ -1,0 +1,32 @@
+{{/*
+Copyright 2026 Codemowers OÜ
+SPDX-License-Identifier: Apache-2.0
+*/}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: metadata-postgresql-tls
+  namespace: kubeflow
+data:
+  # MLMD has no SSL support. PgBouncer handles authentication on the loopback
+  # hop and opens its own verified TLS connection to CNPG.
+  pgbouncer.ini: |
+    [databases]
+    mlmdpostgres = host=database-rw.kubeflow.svc port=5432 dbname=mlmdpostgres
+    postgres = host=database-rw.kubeflow.svc port=5432 dbname=postgres
+    [pgbouncer]
+    listen_addr = 127.0.0.1
+    listen_port = 15432
+    unix_socket_dir =
+    auth_type = plain
+    auth_file = /run/postgresql-auth/users.txt
+    pool_mode = session
+    default_pool_size = 10
+    max_client_conn = 50
+    server_tls_sslmode = verify-full
+    server_tls_ca_file = /etc/postgresql-ca/ca.crt
+    server_tls_protocols = tlsv1.3
+    log_connections = 0
+    log_disconnections = 0
+    pidfile = /tmp/pgbouncer.pid

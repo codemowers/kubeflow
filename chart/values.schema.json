@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ingress",
+    "oidc",
+    "objectStorage",
+    "database",
+    "admission"
+  ],
+  "properties": {
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([a-z0-9.-]*[a-z0-9])?)?$"
+        }
+      }
+    },
+    "oidc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedGroups": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "objectStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapterImage",
+        "bucketClassName",
+        "bucketAccessClassName",
+        "egressPeers",
+        "port"
+      ],
+      "properties": {
+        "adapterImage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucketClassName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucketAccessClassName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "egressPeers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "storage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "properties": {
+        "definitionWriterUsernames": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "definitionWriterGroups": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

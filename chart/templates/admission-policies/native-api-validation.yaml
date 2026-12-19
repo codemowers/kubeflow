@@ -1,0 +1,54 @@
+{{/*
+Copyright 2026 Codemowers OÜ
+SPDX-License-Identifier: Apache-2.0
+*/}}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kubeflow-native-api
+  annotations:
+    kubernetes.io/description: >-
+      In each cluster with Kubeflow enabled, its API server Deployment `kubeflow/ml-pipeline` must contain exactly
+      one `ml-pipeline-api-server` container, invoking `/bin/apiserver` directly
+      with `--pipelinesStoreKubernetes=true` as its first argument and no other
+      pipeline-storage flag. Store pipeline
+      definitions as Kubernetes resources. Alternative spellings, duplicate storage
+      flags and shell entrypoints are unsupported. The binding currently audits
+      violations without rejecting requests. This policy does not disable Kubeflow
+      HTTP endpoints or remove databases used for run history and metadata.
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments]
+  matchConditions:
+    - name: kubeflow-api-deployment
+      expression: request.namespace == 'kubeflow' && object.metadata.name == 'ml-pipeline'
+  validations:
+    - expression: >-
+        object.spec.template.spec.containers.filter(c, c.name == 'ml-pipeline-api-server').size() == 1 &&
+        object.spec.template.spec.containers.filter(c, c.name == 'ml-pipeline-api-server').all(c,
+          has(c.command) && c.command == ['/bin/apiserver'] &&
+          has(c.args) &&
+          c.args.size() > 0 && c.args[0] == '--pipelinesStoreKubernetes=true' &&
+          c.args.filter(a, a.startsWith('--pipelinesStoreKubernetes') ||
+            a.startsWith('-pipelinesStoreKubernetes')).size() == 1)
+      message: >-
+        Invoke ml-pipeline-api-server with command [/bin/apiserver] and first argument
+        --pipelinesStoreKubernetes=true, without additional pipeline-storage flags.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kubeflow-native-api
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  policyName: kubeflow-native-api
+  # Deliberately not configurable: enforcement needs a separately reviewed change.
+  validationActions: [Audit]

@@ -1,0 +1,30 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  annotations:
+    cert-manager.io/inject-ca-from: kubeflow/kfp-api-webhook-cert
+  name: pipelineversions.pipelines.kubeflow.org
+webhooks:
+  - admissionReviewVersions:
+      - v1
+    clientConfig:
+      service:
+        name: ml-pipeline
+        namespace: kubeflow
+        path: /webhooks/mutate-pipelineversion
+        port: 8443
+    failurePolicy: Fail
+    name: pipelineversions.pipelines.kubeflow.org
+    rules:
+      - apiGroups:
+          - pipelines.kubeflow.org
+        apiVersions:
+          - v2beta1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pipelineversions
+        scope: Namespaced
+    sideEffects: None

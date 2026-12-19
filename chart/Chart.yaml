@@ -1,0 +1,9 @@
+# Copyright 2026 Codemowers OÜ
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: v2
+name: kubeflow
+description: Kubernetes-native Kubeflow Pipelines with CloudNativePG and COSI object storage
+type: application
+version: 0.3.0
+appVersion: "2.18.0"

@@ -1,0 +1,120 @@
+{{/*
+Copyright 2026 Codemowers OÜ
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- with .Values.ingress.host }}
+---
+apiVersion: codemowers.cloud/v1
+kind: OIDCMiddlewareClient
+metadata:
+  name: kubeflow
+  namespace: passmower
+  annotations:
+    kubernetes.io/description: Kubeflow Pipelines training workflows and results.
+spec:
+  displayName: Kubeflow Pipelines
+  uri: https://{{ . }}
+  allowedGroups:
+    {{- required "oidc.allowedGroups is required with ingress.host" $.Values.oidc.allowedGroups | toYaml | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kubeflow
+  namespace: kubeflow
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: passmower-kubeflow@kubernetescrd
+spec:
+  rules:
+    - host: {{ . }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ml-pipeline-ui
+                port:
+                  number: 80
+{{- end }}
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubeflow-isolation
+  namespace: kubeflow
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - port: 8000
+        - port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - port: 3000
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+{{- with .Values.objectStorage.egressPeers }}
+    - to:
+{{ toYaml . | indent 8 }}
+      ports:
+        - port: {{ $.Values.objectStorage.port }}
+          protocol: TCP
+{{- end }}
+    # Dataset and Python package downloads; private networks remain isolated.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+        - ipBlock:
+            cidr: '::/0'
+            except: ['fc00::/7', 'fe80::/10']
+      ports:
+        - port: 443
+        - port: 80
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kubeflow-kubernetes-api
+  namespace: kubeflow
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - port: '8443'
+              protocol: TCP
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports:
+            - port: '443'
+              protocol: TCP
+            - port: '6443'
+              protocol: TCP

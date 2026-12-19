@@ -1,0 +1,19 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kfp-api-webhook-cert
+  namespace: kubeflow
+spec:
+  commonName: kfp-api-webhook-cert
+  dnsNames:
+    - ml-pipeline
+    - ml-pipeline.kubeflow
+    - ml-pipeline.kubeflow.svc
+    - ml-pipeline.kubeflow.svc.cluster.local
+  isCA: true
+  issuerRef:
+    name: cluster-tls-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  secretName: kfp-api-webhook-cert

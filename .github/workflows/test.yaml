@@ -1,0 +1,44 @@
+name: Test and publish
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chart-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: v3.22.1
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/go.mod
+      - run: make check
+
+  chart:
+    needs: test
+    uses: codemowers/workflows/.github/workflows/helm-chart.yaml@v2.3.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      # Kubeflow ships upstream images only; nothing is built here.
+      images: ''
+      registry-key: ''
+      template-args: |
+        -f tests/testdata/in-cluster.yaml --include-crds
+        -f tests/testdata/external.yaml
+
+  release:
+    needs: chart
+    uses: codemowers/workflows/.github/workflows/release.yaml@v2.3.0
+    permissions:
+      contents: write

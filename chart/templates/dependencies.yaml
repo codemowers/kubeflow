@@ -1,0 +1,100 @@
+{{/*
+Copyright 2026 Codemowers OÜ
+SPDX-License-Identifier: Apache-2.0
+*/}}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: database
+  namespace: kubeflow
+spec:
+  secretTemplate:
+    labels:
+      cnpg.io/reload: 'true'
+  issuerRef:
+    name: cluster-tls-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  usages:
+    - server auth
+  dnsNames:
+    - database-rw
+    - database-ro
+    - database-r
+    - database-rw.kubeflow.svc
+    - database-ro.kubeflow.svc
+    - database-r.kubeflow.svc
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: database
+  namespace: kubeflow
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  imageName: {{ .Values.database.image | quote }}
+  # Platform admission chooses replicas, placement and the postgres class.
+  storage:
+    size: {{ .Values.database.storage }}
+  bootstrap:
+    initdb:
+      database: mlpipeline
+      owner: kubeflow
+  # KFP issues CREATE DATABASE even when a database exists.
+  managed:
+    roles:
+      - name: kubeflow
+        ensure: present
+        login: true
+        createdb: true
+        superuser: false
+        passwordSecret:
+          name: database-app
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+{{- range $database := list "cachedb" "mlmdpostgres" }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $database }}
+  namespace: kubeflow
+spec:
+  name: {{ $database }}
+  owner: kubeflow
+  cluster:
+    name: database
+{{- end }}
+---
+apiVersion: objectstorage.k8s.io/v1alpha2
+kind: BucketClaim
+metadata:
+  name: artifacts
+  namespace: kubeflow
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  bucketClassName: {{ .Values.objectStorage.bucketClassName }}
+  protocols: [S3]
+---
+apiVersion: objectstorage.k8s.io/v1alpha2
+kind: BucketAccess
+metadata:
+  name: artifacts
+  namespace: kubeflow
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  bucketAccessClassName: {{ .Values.objectStorage.bucketAccessClassName }}
+  protocol: S3
+  bucketClaims:
+    - bucketClaimName: artifacts
+      accessModes:
+        objectData: ReadWrite
+      accessSecretName: kubeflow-artifacts-cosi

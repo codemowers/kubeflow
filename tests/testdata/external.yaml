@@ -1,0 +1,10 @@
+# Copyright 2026 Codemowers OÜ
+# SPDX-License-Identifier: Apache-2.0
+
+# External object storage; egress is allowed by cluster-wide policy.
+ingress:
+  host: kubeflow.example.com
+oidc:
+  allowedGroups: [github.com:codemowers:admins]
+admission:
+  definitionWriterGroups: [github.com:codemowers:admins]

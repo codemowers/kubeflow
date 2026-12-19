@@ -1,0 +1,28 @@
+# Copyright 2026 Codemowers OÜ
+# SPDX-License-Identifier: Apache-2.0
+
+ingress:
+  # Public UI hostname, for example kubeflow.example.com.
+  host: ""
+oidc:
+  # Passmower groups admitted by the UI middleware.
+  allowedGroups: []
+objectStorage:
+  # Runs files/cosi-credentials.sh; needs sh, jq, sha256sum and kubectl.
+  adapterImage: mirror.gcr.io/codemowers/util@sha256:1c3eb46658bba7a6ecd77a98be852653761778744303fa1bf932784c571b553e
+  # Artifacts live in one COSI v1alpha2 bucket; these classes must exist.
+  bucketClassName: standard
+  bucketAccessClassName: standard
+  # NetworkPolicy peers and port for the endpoint in the COSI credentials.
+  # Leave empty when cluster-wide policy already allows that egress.
+  egressPeers: []
+  port: 443
+database:
+  storage: 20Gi
+  image: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+admission:
+  # Exact authenticated Kubernetes usernames, including the verified GitOps
+  # identity on the destination cluster. No Kubeflow API identity is trusted.
+  definitionWriterUsernames: []
+  # Groups allowed to write Pipeline and PipelineVersion definitions.
+  definitionWriterGroups: []
