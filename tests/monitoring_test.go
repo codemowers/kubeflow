@@ -54,7 +54,7 @@ func TestMonitoring(t *testing.T) {
 		for _, item := range group.(map[string]any)["rules"].([]any) {
 			r := item.(map[string]any)
 			// Generic workload health belongs to cluster-wide rules.
-			if strings.Contains(r["expr"].(string), "kube_") {
+			if strings.Contains(r["expr"].(string), "kube_") || strings.Contains(r["expr"].(string), "up{") {
 				t.Errorf("%s uses generic kube-state-metrics series", r["alert"])
 			}
 			for _, key := range []string{"summary", "description"} {

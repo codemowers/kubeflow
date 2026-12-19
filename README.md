@@ -56,8 +56,8 @@ DNS egress come from cluster-wide policy.
 ## Monitoring
 
 With `monitoring.coreos.com/v1` present, PodMonitors scrape `ml-pipeline` and
-`ml-pipeline-scheduledworkflow`, and PrometheusRule `kubeflow` alerts on down
-or missing targets and a stuck recurring-run queue.
+`ml-pipeline-scheduledworkflow`, and PrometheusRule `kubeflow` alerts when the
+recurring-run queue stays non-empty.
 
 ## MNIST example
 
