@@ -32,7 +32,6 @@ sync_config() {
      secure: ($url.scheme == "https"), region: $region,
      endpoint: ($endpoint | sub("/$"; "")), authority: ($endpoint | sub("^https?://"; "") | sub("/$"; ""))}
   ') || return 1
-  checksum=$(printf '%s' "$configuration" | sha256sum | cut -d ' ' -f 1)
 
   printf '%s' "$configuration" | jq -c '{data: {
     bucketName: .bucket, defaultPipelineRoot: ("s3://" + .bucket + "/runs"),
@@ -54,19 +53,11 @@ sync_config() {
   ' | k patch configmap artifact-repositories --type=merge --patch-file=/dev/stdin >/dev/null || return 1
 
   # Publish credentials last: API/UI Pods cannot start with a missing key.
-  printf '%s' "$configuration" | jq -c --arg checksum "$checksum" '{
-    metadata: {annotations: {"codemowers.io/cosi-source-hash": $checksum}},
+  printf '%s' "$configuration" | jq -c '{
     data: {accesskey: (.accesskey | @base64), secretkey: (.secretkey | @base64),
            host: (.host | @base64), port: (.port | @base64),
            secure: (.secure | tostring | @base64), region: (.region | @base64)}}
   ' | k patch secret mlpipeline-minio-artifact --type=merge --patch-file=/dev/stdin >/dev/null || return 1
-
-  # Credential rotation changes the Pod template once; unchanged hashes do not
-  # cause a rollout. Reconcile this even after a transient API failure.
-  for deployment in ml-pipeline ml-pipeline-ui; do
-    k patch deployment "$deployment" --type=merge -p \
-      "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"codemowers.io/cosi-source-hash\":\"$checksum\"}}}}}" >/dev/null || return 1
-  done
 }
 
 if [ "${1:-watch}" = once ]; then

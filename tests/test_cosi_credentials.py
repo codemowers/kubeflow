@@ -81,17 +81,13 @@ with open(os.environ['PATCH_LOG'], 'a') as out:
                 self.assertNotIn('example-access', json.dumps(patch))
                 self.assertNotIn('example-secret', json.dumps(patch))
 
-    def test_https_defaults_and_rotation_rollout(self):
+    def test_https_defaults(self):
         first = self.run_sync('https://rgw.example.test')
-        second = self.run_sync('https://rgw.example.test', access='rotated-example-access')
         secret = first['secret', 'mlpipeline-minio-artifact']['data']
         self.assertEqual(base64.b64decode(secret['port']).decode(), '443')
         repo = json.loads(first['configmap', 'artifact-repositories']['data']['default-v1'])
         self.assertFalse(repo['s3']['insecure'])
-        for deployment in ['ml-pipeline', 'ml-pipeline-ui']:
-            a = first['deployment', deployment]['spec']['template']['metadata']['annotations']
-            b = second['deployment', deployment]['spec']['template']['metadata']['annotations']
-            self.assertNotEqual(a, b, 'rotated credentials must restart API/UI')
+        self.assertFalse(any(kind == 'deployment' for kind, _ in first), 'adapter must not patch workloads')
 
     def test_missing_keys_publish_nothing(self):
         self.run_sync('http://172.31.253.12:7480', access=None, invalid=True)
@@ -103,7 +99,7 @@ with open(os.environ['PATCH_LOG'], 'a') as out:
                 endpoint = fields.pop('endpoint', 'https://rgw.test')
                 self.run_sync(endpoint, invalid=True, **fields)
 
-    def test_region_is_preserved_and_unchanged_input_does_not_roll(self):
+    def test_region_is_preserved_and_output_is_stable(self):
         first = self.run_sync('http://minio.minio.svc:9000', region='example-1')
         second = self.run_sync('http://minio.minio.svc:9000', region='example-1')
         self.assertEqual(first, second)

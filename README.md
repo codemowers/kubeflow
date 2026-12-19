@@ -67,8 +67,11 @@ the chart does not enable audit logging. There are no mutations.
   `BucketAccess/artifacts`. The credential adapter maintains
   `mlpipeline-minio-artifact`, the Secret name upstream Kubeflow expects. The launcher and API use the region
   supplied by COSI. Dataset and run artifacts stay in object storage.
-- NetworkPolicies allow namespace-local traffic, the CNPG operator, Traefik,
-  DNS, configured COSI storage endpoints and public HTTP/HTTPS downloads. Cilium permits Kubernetes API
+- NetworkPolicies isolate the namespace and allow namespace-local traffic, the
+  CNPG operator, configured COSI storage endpoints and public HTTP/HTTPS
+  downloads. Ingress from the ingress controller and Prometheus, and DNS
+  egress, must be allowed by cluster-wide policy (for example a Cilium
+  CiliumClusterwideNetworkPolicy); the chart has no rules for them. Cilium permits Kubernetes API
   access and API-server calls to the native pipeline webhook.
 
 The Cluster, BucketClaim and BucketAccess requests carry `helm.sh/resource-policy: keep` to avoid
@@ -80,6 +83,16 @@ PostgreSQL is the explicit platform choice. Upstream KFP 2.18 describes its
 PostgreSQL/MLMD combination as evaluation-only because concurrent first-time
 metadata type creation can fail. Keep initial runs sequential; do not interpret
 this deployment as qualification for concurrent production training.
+
+## Monitoring
+
+Where the cluster serves `monitoring.coreos.com/v1`, the chart adds PodMonitors
+for the API server (`ml-pipeline`, port 8888) and the scheduled-workflow
+controller (port 9090) and PrometheusRule `kubeflow` from the static `chart/files/kubeflow-prometheusrules.yaml`.
+Kubeflow exports request counts and run, job and queue gauges but no error
+counters, so the alerts cover unreachable metrics endpoints, a missing API
+server target and a stuck recurring-run queue. Generic workload health such as
+unavailable replicas, restarts and failed Jobs is left to cluster-wide rules.
 
 ## COSI storage
 
@@ -97,8 +110,8 @@ projected Secret (`COSI_PROTOCOL`, `BUCKET_NAME`, `AWS_ENDPOINT_URL`,
 `AWS_DEFAULT_REGION`, `AWS_S3_ADDRESSING_STYLE`, `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`) and maintains Kubeflow's credential format, pipeline/launcher
 configuration, and the namespace's default Argo artifact repository. API/UI
-storage environment variables use Secret references. Credential changes roll
-those two Deployments. The adapter can only get/patch specifically named
+storage environment variables use Secret references, read at Pod start; after a
+credential rotation, restart `ml-pipeline` and `ml-pipeline-ui`. The adapter can only get/patch specifically named
 resources in `kubeflow`; it cannot read the provisioner's root credential.
 Credentials are never copied into Helm values or ConfigMaps.
 
@@ -226,7 +239,7 @@ make render   # .build/rendered.yaml with tests/testdata/in-cluster.yaml
 ```
 
 Tags `vMAJOR.MINOR.PATCH` publish the chart through the shared Codemowers
-workflows; the tag sets the chart version.
+`helm-chart` workflow; the tag sets the chart version.
 
 Upstream references: [Kubernetes-native deployment](https://www.kubeflow.org/docs/components/pipelines/operator-guides/installation/),
 [native-mode argument](https://github.com/kubeflow/pipelines/blob/2.18.0/manifests/kustomize/env/cert-manager/platform-agnostic-k8s-native/patches/deployment.yaml),

@@ -1,0 +1,7 @@
+{{/*
+Copyright 2026 Codemowers OÜ
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule" }}
+{{ .Files.Get "files/kubeflow-prometheusrules.yaml" }}
+{{- end }}

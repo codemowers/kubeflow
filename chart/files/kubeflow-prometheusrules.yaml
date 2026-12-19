@@ -1,0 +1,50 @@
+# Copyright 2026 Codemowers OÜ
+# SPDX-License-Identifier: Apache-2.0
+
+# Alerts on Kubeflow's own metrics, scraped by the chart's PodMonitors. Generic
+# workload health (replicas, restarts, Jobs) belongs to cluster-wide rules.
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kubeflow
+  namespace: kubeflow
+spec:
+  groups:
+    - name: kubeflow
+      rules:
+        - alert: KubeflowMetricsTargetDown
+          expr: up{namespace="kubeflow"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Prometheus cannot scrape Kubeflow {{ $labels.pod }}"
+            description: |-
+              Signal: the {{ $labels.job }} target on {{ $labels.pod }} has been down for 10 minutes.
+              Impact: the API server or scheduled-workflow controller is not serving HTTP, or the scrape path is blocked.
+              Next steps: check the Pod's readiness and logs, then the PodMonitor and the cluster-wide policy admitting Prometheus.
+
+        - alert: KubeflowAPIServerMetricsAbsent
+          expr: absent(up{namespace="kubeflow", job="kubeflow/ml-pipeline"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No Kubeflow API server scrape target"
+            description: |-
+              Signal: Prometheus has had no ml-pipeline target for 15 minutes.
+              Impact: the API server is not running, or Prometheus is not selecting PodMonitor kubeflow/ml-pipeline, so API failures go unnoticed.
+              Next steps: confirm Deployment ml-pipeline has Pods, then check the Prometheus podMonitorSelector and namespace selector.
+
+        - alert: KubeflowScheduledWorkflowBacklog
+          expr: scheduled_workflow_queue_size{namespace="kubeflow"} > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Kubeflow recurring runs are not being processed"
+            description: |-
+              Signal: the scheduled-workflow controller has had {{ $value }} queued items for 30 minutes.
+              Impact: recurring runs are not starting on schedule.
+              Next steps: read the ml-pipeline-scheduledworkflow logs for Kubernetes API or Argo Workflows errors, and confirm the Argo Workflows controller is running.
