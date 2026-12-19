@@ -1,0 +1,78 @@
+{{/*
+Copyright 2026 Codemowers OÜ
+SPDX-License-Identifier: Apache-2.0
+*/}}
+{{- /* Passmower admits everyone to a client without groups: publish only with them. */}}
+{{- if and .Values.ingress.host .Values.oidc.allowedGroups }}
+{{- $url := printf "https://%s" .Values.ingress.host }}
+---
+apiVersion: codemowers.cloud/v1
+kind: OIDCClient
+metadata:
+  name: kubeflow
+  namespace: kubeflow
+  annotations:
+    kubernetes.io/description: Kubeflow Pipelines training workflows and results.
+spec:
+  displayName: Kubeflow Pipelines
+  uri: {{ $url }}/
+  redirectUris:
+    - {{ $url }}/oauth2/callback
+  allowedGroups:
+    {{- toYaml .Values.oidc.allowedGroups | nindent 4 }}
+  grantTypes:
+    - authorization_code
+    - refresh_token
+  responseTypes:
+    - code
+  availableScopes:
+    - openid
+    - profile
+    - email
+  overrideIncomingScopes: true
+  pkce: true
+---
+apiVersion: secretgenerator.mittwald.de/v1alpha1
+kind: StringSecret
+metadata:
+  name: kubeflow-oauth2-proxy
+  namespace: kubeflow
+spec:
+  forceRegenerate: false
+  fields:
+    - fieldName: cookie-secret
+      encoding: base64url
+      length: "32B"
+---
+# Only the oauth2-proxy port is published; ml-pipeline-ui stays internal.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-pipeline-ui-oauth2-proxy
+  namespace: kubeflow
+spec:
+  selector:
+    app: ml-pipeline-ui
+  ports:
+    - name: http
+      port: 80
+      targetPort: oauth2-proxy
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kubeflow
+  namespace: kubeflow
+spec:
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ml-pipeline-ui-oauth2-proxy
+                port:
+                  name: http
+{{- end }}

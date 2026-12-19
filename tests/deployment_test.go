@@ -63,7 +63,7 @@ func TestKubeflowCNPGDeployment(t *testing.T) {
 	if args[0] != "--pipelinesStoreKubernetes=true" {
 		t.Fatal("pipeline definitions must use Kubernetes storage")
 	}
-	// Service-link injection is disabled by platform admission. Without these
+	// Service-link injection may be disabled cluster-wide. Without these
 	// explicit endpoints the API exits before it starts serving requests.
 	env := map[string]any{}
 	for _, item := range containers[0].(map[string]any)["env"].([]any) {
@@ -96,5 +96,37 @@ func TestKubeflowCNPGDeployment(t *testing.T) {
 		if !strings.Contains(proxy, requirement) {
 			t.Errorf("metadata adapter missing %q", requirement)
 		}
+	}
+}
+
+func TestUIOAuth2ProxySidecar(t *testing.T) {
+	rendered := objects(t, render(t, "in-cluster"))
+	containers := get(rendered["Deployment/ml-pipeline-ui"], "spec.template.spec.containers").([]any)
+	proxy := containers[len(containers)-1].(map[string]any)
+	if proxy["name"] != "oauth2-proxy" {
+		t.Fatal("ml-pipeline-ui needs the oauth2-proxy sidecar")
+	}
+	rule := get(rendered["Ingress/kubeflow"], "spec.rules").([]any)[0].(map[string]any)
+	path := get(rule, "http.paths").([]any)[0].(map[string]any)
+	if get(path, "backend.service.name") != "ml-pipeline-ui-oauth2-proxy" {
+		t.Fatal("the Ingress must reach the UI only through oauth2-proxy")
+	}
+	port := get(rendered["Service/ml-pipeline-ui-oauth2-proxy"], "spec.ports").([]any)[0].(map[string]any)
+	if port["targetPort"] != "oauth2-proxy" {
+		t.Fatal("the proxy Service must target the sidecar port")
+	}
+	if rendered["OIDCClient/kubeflow"] == nil || rendered["StringSecret/kubeflow-oauth2-proxy"] == nil {
+		t.Fatal("the sidecar needs its OIDCClient and cookie secret")
+	}
+
+	// Without groups Passmower would admit everyone: publish nothing.
+	open := objects(t, render(t, "in-cluster", "--set", "oidc.allowedGroups=null"))
+	for _, key := range []string{"Ingress/kubeflow", "OIDCClient/kubeflow"} {
+		if open[key] != nil {
+			t.Fatalf("%s rendered without oidc.allowedGroups", key)
+		}
+	}
+	if n := len(get(open["Deployment/ml-pipeline-ui"], "spec.template.spec.containers").([]any)); n != len(containers)-1 {
+		t.Fatal("the sidecar must not render without oidc.allowedGroups")
 	}
 }

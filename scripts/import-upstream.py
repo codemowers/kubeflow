@@ -185,7 +185,7 @@ def main():
                             {'name': 'PGSSLROOTCERT', 'value': '/etc/postgresql-ca/ca.crt'}]
                 if name == 'ml-pipeline' and container['name'] == 'ml-pipeline-api-server':
                     container['env'].append(cosi_env('OBJECTSTORECONFIG_REGION'))
-                    # Platform admission disables implicit Kubernetes service links.
+                    # Service links may be disabled cluster-wide; set endpoints explicitly.
                     container['env'] += [
                         {'name': 'ML_PIPELINE_VISUALIZATIONSERVER_SERVICE_HOST', 'value': 'ml-pipeline-visualizationserver.kubeflow.svc'},
                         {'name': 'ML_PIPELINE_VISUALIZATIONSERVER_SERVICE_PORT', 'value': '8888'}]

@@ -35,7 +35,7 @@ metadata:
     helm.sh/resource-policy: keep
 spec:
   imageName: {{ .Values.database.image | quote }}
-  # Platform admission chooses replicas, placement and the postgres class.
+  # Instances, placement and StorageClass are left to CNPG defaults or admission.
   storage:
     size: {{ .Values.database.storage }}
   bootstrap:

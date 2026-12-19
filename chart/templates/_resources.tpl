@@ -24,6 +24,9 @@ SPDX-License-Identifier: Apache-2.0
 {{- $_ := set $resource.spec.template.metadata "annotations" (dict) }}
 {{- end }}
 {{- $_ := set $resource.spec.template.metadata.annotations "checksum/config" (toJson $configs | sha256sum) }}
+{{- if and (eq $resource.metadata.name "ml-pipeline-ui") $root.Values.ingress.host $root.Values.oidc.allowedGroups }}
+{{- $_ := set $resource.spec.template.spec "containers" (append $resource.spec.template.spec.containers (include "kubeflow.uiProxy" $root | fromYaml)) }}
+{{- end }}
 {{- end }}
 {{- if or (eq $resource.kind $kind) (and (eq $kind "Deployment") (not (has $resource.kind (list "Deployment" "StatefulSet" "DaemonSet" "CronJob" "Job")))) }}
 ---

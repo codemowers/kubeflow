@@ -2,42 +2,6 @@
 Copyright 2026 Codemowers OÜ
 SPDX-License-Identifier: Apache-2.0
 */}}
-{{- with .Values.ingress.host }}
----
-apiVersion: codemowers.cloud/v1
-kind: OIDCMiddlewareClient
-metadata:
-  name: kubeflow
-  namespace: passmower
-  annotations:
-    kubernetes.io/description: Kubeflow Pipelines training workflows and results.
-spec:
-  displayName: Kubeflow Pipelines
-  uri: https://{{ . }}
-  allowedGroups:
-    {{- required "oidc.allowedGroups is required with ingress.host" $.Values.oidc.allowedGroups | toYaml | nindent 4 }}
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: kubeflow
-  namespace: kubeflow
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: passmower-kubeflow@kubernetescrd
-spec:
-  rules:
-    - host: {{ . }}
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: ml-pipeline-ui
-                port:
-                  number: 80
-{{- end }}
-
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -60,6 +24,18 @@ spec:
   egress:
     - to:
         - podSelector: {}
+{{- if and .Values.ingress.host .Values.oidc.allowedGroups }}
+    # The UI's oauth2-proxy reaches the Passmower issuer through the ingress
+    # controller, whose address may be private.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: traefik-traefik
+              app.kubernetes.io/name: traefik
+{{- end }}
 {{- with .Values.objectStorage.egressPeers }}
     - to:
 {{ toYaml . | indent 8 }}

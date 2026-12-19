@@ -6,8 +6,6 @@ ingress:
   host: kubeflow.example.com
 oidc:
   allowedGroups: [github.com:codemowers:admins]
-admission:
-  definitionWriterGroups: [github.com:codemowers:admins]
 objectStorage:
   port: 9000
   egressPeers:
