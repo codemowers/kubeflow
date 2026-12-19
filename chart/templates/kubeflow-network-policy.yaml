@@ -24,7 +24,6 @@ spec:
   egress:
     - to:
         - podSelector: {}
-{{- if and .Values.ingress.host .Values.oidc.allowedGroups }}
     # The UI's oauth2-proxy reaches the Passmower issuer through the ingress
     # controller, whose address may be private.
     - to:
@@ -35,7 +34,6 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: traefik-traefik
               app.kubernetes.io/name: traefik
-{{- end }}
 {{- with .Values.objectStorage.egressPeers }}
     - to:
 {{ toYaml . | indent 8 }}

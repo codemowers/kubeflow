@@ -2,12 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 ingress:
-  # UI hostname; "" renders no Ingress. A short name needs an admission policy
-  # or DNS search domain that expands it.
+  # UI hostname. A short name needs an admission policy that expands it.
   host: kubeflow
 oidc:
-  # Passmower groups admitted to the UI. The UI is published only when set:
-  # Passmower admits everyone to a client without groups.
+  # Passmower groups admitted to the UI; empty admits every Passmower user.
   allowedGroups: []
   # oauth2-proxy sidecar authenticating UI users against Passmower.
   proxyImage: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6

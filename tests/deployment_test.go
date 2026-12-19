@@ -119,14 +119,4 @@ func TestUIOAuth2ProxySidecar(t *testing.T) {
 		t.Fatal("the sidecar needs its OIDCClient and cookie secret")
 	}
 
-	// Without groups Passmower would admit everyone: publish nothing.
-	open := objects(t, render(t, "in-cluster", "--set", "oidc.allowedGroups=null"))
-	for _, key := range []string{"Ingress/kubeflow", "OIDCClient/kubeflow"} {
-		if open[key] != nil {
-			t.Fatalf("%s rendered without oidc.allowedGroups", key)
-		}
-	}
-	if n := len(get(open["Deployment/ml-pipeline-ui"], "spec.template.spec.containers").([]any)); n != len(containers)-1 {
-		t.Fatal("the sidecar must not render without oidc.allowedGroups")
-	}
 }

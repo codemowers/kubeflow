@@ -20,12 +20,12 @@ Upstream manifests pin namespace `kubeflow`. Install separately:
 - CloudNativePG and cert-manager
 - a COSI v1alpha2 controller and driver
 - Argo Workflows, watching all namespaces
-- for the UI: Passmower and secret-generator
+- Passmower and secret-generator, for the UI login
 
 | Value | Meaning |
 |---|---|
-| `ingress.host` | UI hostname, default `kubeflow`; `""` disables the UI Ingress. |
-| `oidc.allowedGroups` | Passmower groups admitted to the UI. Without groups the UI is not published. |
+| `ingress.host` | UI hostname, default `kubeflow`. |
+| `oidc.allowedGroups` | Passmower groups admitted to the UI; empty admits every Passmower user. |
 | `oidc.proxyImage` | oauth2-proxy image of the UI sidecar. |
 | `objectStorage.bucketClassName`, `objectStorage.bucketAccessClassName` | COSI classes, default `standard`. |
 | `objectStorage.egressPeers`, `objectStorage.port` | NetworkPolicy peers and port of an in-cluster object store. |
@@ -34,8 +34,9 @@ Upstream manifests pin namespace `kubeflow`. Install separately:
 
 ## UI
 
-An oauth2-proxy sidecar in `ml-pipeline-ui` authenticates users through
-Passmower OIDCClient `kubeflow`; the Ingress reaches only the proxy.
+`chart/templates/ml-pipeline-ui-deployment.yaml` runs the UI with an
+oauth2-proxy sidecar that logs users in through Passmower OIDCClient `kubeflow`.
+The Ingress reaches only the proxy.
 
 ## Storage
 
@@ -77,5 +78,6 @@ make check
 make render   # .build/rendered.yaml
 ```
 
-Do not hand-edit `chart/files/resources`; change the importer. Tags
+Do not hand-edit `chart/files/resources`; change the importer. The UI
+Deployment is the exception: it is a chart template, updated by hand. Tags
 `vMAJOR.MINOR.PATCH` publish the chart.

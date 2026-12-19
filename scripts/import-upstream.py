@@ -191,19 +191,6 @@ def main():
                         {'name': 'ML_PIPELINE_VISUALIZATIONSERVER_SERVICE_PORT', 'value': '8888'}]
                     container['args'].remove('--pipelinesStoreKubernetes=true')
                     container['args'].insert(0, '--pipelinesStoreKubernetes=true')
-                if name == 'ml-pipeline-ui':
-                    container['env'] += [
-                        {'name': 'ML_PIPELINE_SERVICE_HOST', 'value': 'ml-pipeline.kubeflow.svc'},
-                        {'name': 'ML_PIPELINE_SERVICE_PORT', 'value': '8888'},
-                        {'name': 'METADATA_ENVOY_SERVICE_SERVICE_HOST', 'value': 'metadata-envoy-service.kubeflow.svc'},
-                        {'name': 'METADATA_ENVOY_SERVICE_SERVICE_PORT', 'value': '9090'}]
-                    container['env'] += [cosi_env('MINIO_HOST'), cosi_env('MINIO_PORT'),
-                                         {'name': 'MINIO_NAMESPACE', 'value': ''}] + [
-                                         cosi_env(name) for name in
-                                         ['AWS_S3_ENDPOINT', 'AWS_S3_PORT', 'AWS_SSL', 'AWS_REGION']]
-                    for variable, key in [('AWS_ACCESS_KEY_ID', 'accesskey'), ('AWS_SECRET_ACCESS_KEY', 'secretkey')]:
-                        container['env'].append({'name': variable, 'valueFrom': {'secretKeyRef':
-                            {'name': 'mlpipeline-minio-artifact', 'key': key}}})
             if name in ['ml-pipeline', 'cache-server', 'metadata-grpc-deployment']:
                 pod.setdefault('volumes', []).append({'name': 'postgresql-ca',
                     'secret': {'secretName': 'database-internal-tls', 'items': [{'key': 'ca.crt', 'path': 'ca.crt'}]}})
@@ -238,10 +225,13 @@ def main():
             for container in pod.get('containers', []) + pod.get('initContainers', []):
                 if 'env' in container:
                     container['env'] = list({entry['name']: entry for entry in container['env']}.values())
-                if name in ['ml-pipeline', 'ml-pipeline-ui']:
+                if name == 'ml-pipeline':
                     for index, entry in enumerate(container.get('env', [])):
                         if entry['name'] in COSI_STORAGE_ENV:
                             container['env'][index] = cosi_env(entry['name'])
+        # Chart-owned: templates/ml-pipeline-ui-deployment.yaml carries the sidecar.
+        if (obj['kind'], obj['metadata']['name']) == ('Deployment', 'ml-pipeline-ui'):
+            continue
         resources.append(obj)
     write_resources(resources, chart)
     print(f'Imported {len(resources)} resources and {len(list(crds.glob("*.yaml")))} CRDs')

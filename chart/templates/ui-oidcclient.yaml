@@ -2,8 +2,6 @@
 Copyright 2026 Codemowers OÜ
 SPDX-License-Identifier: Apache-2.0
 */}}
-{{- /* Passmower admits everyone to a client without groups: publish only with them. */}}
-{{- if and .Values.ingress.host .Values.oidc.allowedGroups }}
 {{- $url := printf "https://%s" .Values.ingress.host }}
 ---
 apiVersion: codemowers.cloud/v1
@@ -75,4 +73,3 @@ spec:
                 name: ml-pipeline-ui-oauth2-proxy
                 port:
                   name: http
-{{- end }}
